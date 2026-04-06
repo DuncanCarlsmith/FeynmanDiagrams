@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feynman Diagram Generator -- Standard Model</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&family=Architects+Daughter&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Crimson Pro','Palatino','Georgia',serif; background:#f4f4f0; color:#1a1a2e; min-height:100vh; }
+  .mono { font-family:'JetBrains Mono','SF Mono','Menlo',monospace; }
+
+  header { padding:16px 22px 12px; border-bottom:1px solid #d0d0d0; background:#fff; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:24px; font-weight:700; color:#1a1a2e; }
+  header span { font-size:14px; color:#666; }
+
+  .layout { display:flex; flex-wrap:wrap; }
+  .controls { width:280px; min-width:250px; padding:14px; border-right:1px solid #d0d0d0; background:#fafafa; font-size:15px; overflow-y:auto; max-height:calc(100vh - 50px); }
+  .canvas-area { flex:1; min-width:340px; padding:14px; background:#f4f4f0; }
+
+  .sec { margin-bottom:14px; }
+  .sec-label { font-size:12px; color:#888; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:5px; font-family:'JetBrains Mono',monospace; }
+
+  /* Particle selector grid */
+  .ptable { display:grid; gap:2px; }
+  .ptable-leptons { grid-template-columns: repeat(4, 1fr); }
+  .ptable-quarks { grid-template-columns: repeat(4, 1fr); }
+  .ptable-bosons { grid-template-columns: repeat(3, 1fr); }
+  .ptable button {
+    padding:5px 4px; border-radius:4px; font-size:14px; cursor:pointer;
+    font-family:inherit; border:1px solid #ccc; background:#fff; color:#333;
+    text-align:center; line-height:1.3; transition: background 0.1s;
+  }
+  .ptable button:hover { background:#e8e8ff; border-color:#99a; }
+  .ptable button.fermion-btn { border-left: 2px solid #2563eb; }
+  .ptable button.boson-btn { border-left: 2px solid #d97706; }
+  .ptable button.scalar-btn { border-left: 2px solid #7c3aed; }
+
+  /* Selected particles display */
+  .selected-particles {
+    display:flex; flex-wrap:wrap; gap:4px; min-height:30px; padding:5px;
+    background:#fff; border:1px solid #ccc; border-radius:4px; margin-top:5px;
+  }
+  .selected-particles .ptag {
+    padding:4px 9px; border-radius:3px; font-size:14px;
+    background:#e8eef8; color:#1a1a2e; border:1px solid #b0c0d8; cursor:pointer;
+    display:flex; align-items:center; gap:4px;
+  }
+  .selected-particles .ptag:hover { background:#fde8e8; border-color:#d08080; }
+  .selected-particles .ptag .x { color:#999; font-size:11px; }
+  .selected-particles .arrow-sep {
+    color:#888; font-size:14px; display:flex; align-items:center; padding:0 4px;
+  }
+  .empty-hint { color:#aaa; font-size:11px; font-style:italic; padding:4px; }
+
+  /* Diagram gallery */
+  .gallery { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .gallery-item {
+    width:150px; height:108px; border:1px solid #ccc; border-radius:4px;
+    background:#fff; cursor:pointer; overflow:hidden; position:relative;
+  }
+  .gallery-item:hover { border-color:#6688bb; }
+  .gallery-item.active { border-color:#2563eb; border-width:2px; }
+  .gallery-item svg { width:100%; height:100%; }
+  .gallery-label { position:absolute; bottom:2px; left:4px; font-size:11px; color:#888; font-family:'JetBrains Mono',monospace; }
+
+  /* Controls */
+  .btn-row { display:flex; gap:4px; }
+  .btn-row button { flex:1; padding:6px 8px; border-radius:4px; font-size:13px; cursor:pointer; font-family:inherit; border:1px solid #ccc; background:#fff; color:#555; }
+  .btn-row button.active { background:#2563eb; color:#fff; border-color:#2563eb; }
+  .chk { display:flex; align-items:center; gap:7px; padding:3px 0; cursor:pointer; font-size:14px; color:#666; }
+  .chk.on { color:#1a1a2e; }
+  .chk-box { width:14px; height:14px; border-radius:3px; border:1.5px solid #bbb; display:flex; align-items:center; justify-content:center; font-size:9px; color:#fff; flex-shrink:0; }
+  .chk.on .chk-box { background:#2563eb; border-color:#2563eb; }
+  .legend-item { font-size:13px; line-height:1.8; display:flex; align-items:center; gap:6px; color:#555; }
+  .legend-swatch { width:16px; height:2px; border-radius:1px; flex-shrink:0; }
+  .export-btn { width:100%; padding:8px; border-radius:4px; font-size:13px; cursor:pointer; font-family:inherit; font-weight:600; border:none; margin-top:5px; }
+  .export-svg { background:#2563eb; color:#fff; }
+  .export-exc { background:#7c3aed; color:#fff; }
+  .info-box { margin-top:10px; padding:8px; background:#fff; border-radius:4px; font-size:12px; color:#888; line-height:1.6; border:1px solid #ddd; }
+  input[type=range] { width:100%; accent-color:#2563eb; }
+  svg { border-radius:5px; cursor:default; touch-action:none; }
+  .gen-btn { width:100%; padding:10px; border-radius:4px; font-size:16px; cursor:pointer; font-family:inherit; font-weight:700; border:none; background:#059669; color:#fff; margin-top:8px; }
+  .gen-btn:hover { background:#047857; }
+  .gen-btn:disabled { background:#ccc; color:#888; cursor:default; }
+  .error-msg { color:#dc2626; font-size:13px; margin-top:5px; padding:6px; background:#fef2f2; border-radius:4px; border:1px solid #fca5a5; }
+  .success-msg { color:#059669; font-size:13px; margin-top:5px; }
+  .cat-label { font-size:11px; color:#999; text-transform:uppercase; letter-spacing:0.1em; margin:8px 0 3px; font-family:'JetBrains Mono',monospace; }
+  .reset-btn { padding:4px 12px; border-radius:3px; font-size:12px; cursor:pointer; font-family:inherit; border:1px solid #ccc; background:#fff; color:#888; float:right; }
+  .reset-btn:hover { background:#fee; color:#c00; border-color:#daa; }
+
+  /* Help button and overlay */
+  .help-btn { width:28px; height:28px; border-radius:50%; border:1.5px solid #bbb; background:#fff; color:#888; font-size:16px; font-family:serif; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; margin-left:auto; line-height:1; }
+  .help-btn:hover { background:#e8e8ff; border-color:#88a; color:#446; }
+  .help-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.35); z-index:1000; justify-content:center; align-items:center; }
+  .help-overlay.visible { display:flex; }
+  .help-box-modal { background:#fff; border-radius:8px; max-width:640px; width:90%; max-height:80vh; overflow-y:auto; padding:28px 32px; box-shadow:0 8px 32px rgba(0,0,0,0.2); position:relative; font-size:15px; line-height:1.7; color:#333; }
+  .help-box-modal h2 { font-size:20px; margin:0 0 12px; color:#1a1a2e; }
+  .help-box-modal h3 { font-size:16px; margin:18px 0 8px; color:#1a1a2e; }
+  .help-box-modal p { margin:0 0 12px; }
+  .help-box-modal a { color:#2563eb; text-decoration:none; }
+  .help-box-modal a:hover { text-decoration:underline; }
+  .help-close { position:absolute; top:12px; right:16px; background:none; border:none; font-size:22px; color:#999; cursor:pointer; line-height:1; }
+  .help-close:hover { color:#333; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Feynman Diagrams</h1>
+  <span class="mono">Standard Model tree-level &mdash; 1&rarr;2, 1&rarr;3, 2&rarr;2, 2&rarr;3 processes</span>
+  <span class="mono" style="font-size:11px;color:#999;margin-left:8px;">&copy; Duncan Carlsmith (2026)</span>
+  <button class="help-btn" id="btn-help" title="Help">?</button>
+</header>
+
+<!-- Help overlay -->
+<div class="help-overlay" id="help-overlay">
+  <div class="help-box-modal">
+    <button class="help-close" id="help-close">&times;</button>
+    <h2>Feynman Diagram Generator</h2>
+    <p>
+      <a href="https://en.wikipedia.org/wiki/Feynman_diagram" target="_blank">Feynman diagrams</a>
+      are pictorial representations of particle interactions in quantum field theory.
+      Each diagram shows particles as lines &mdash; straight lines with arrows for
+      <a href="https://en.wikipedia.org/wiki/Fermion" target="_blank">fermions</a>
+      (<a href="https://en.wikipedia.org/wiki/Quark" target="_blank">quarks</a> and
+      <a href="https://en.wikipedia.org/wiki/Lepton" target="_blank">leptons</a>),
+      wavy lines for the photon, W, and Z bosons,
+      curly lines for <a href="https://en.wikipedia.org/wiki/Gluon" target="_blank">gluons</a>,
+      and dashed lines for the
+      <a href="https://en.wikipedia.org/wiki/Higgs_boson" target="_blank">Higgs boson</a>.
+      Arrows on fermion lines follow the direction of charge flow (particle forward in time, antiparticle backward).
+      Particles enter from the left and exit to the right, meeting at vertices where interactions occur.
+      The <a href="https://en.wikipedia.org/wiki/Standard_Model" target="_blank">Standard Model</a>
+      describes three forces:
+      <a href="https://en.wikipedia.org/wiki/Quantum_electrodynamics" target="_blank">electromagnetism (QED)</a>,
+      the <a href="https://en.wikipedia.org/wiki/Weak_interaction" target="_blank">weak force</a>, and the
+      <a href="https://en.wikipedia.org/wiki/Quantum_chromodynamics" target="_blank">strong force (QCD)</a>,
+      unified through SU(3) &times; SU(2) &times; U(1) gauge symmetry.
+    </p>
+    <p>
+      This tool generates tree-level Feynman diagrams with 3-point vertices for
+      1&rarr;2 decays, 1&rarr;3 three-body decays, 2&rarr;2 scattering, and 2&rarr;3 scattering processes.
+      4-point vertices and loop diagrams are not included.
+      For 2&rarr;2 scattering, diagrams are labeled by
+      <a href="https://en.wikipedia.org/wiki/Mandelstam_variables" target="_blank">channel</a>:
+      <b>s-channel</b> diagrams have both incoming particles annihilating into a virtual particle that then produces the final state;
+      <b>t-channel</b> diagrams have the first incoming particle scattering off the first outgoing particle via exchange of a virtual particle;
+      <b>u-channel</b> diagrams are like t-channel but with the outgoing particles swapped.
+      The diagrams shown represent one
+      <a href="https://en.wikipedia.org/wiki/Time-ordered_perturbation_theory" target="_blank">time ordering</a>
+      &mdash; vertices can be dragged to visualize other orderings of the same amplitude.
+      When you drag a vertex so that it crosses another in the time direction (left-right),
+      the label on the internal propagator connecting them automatically updates:
+      a particle traveling backward in time is displayed as its antiparticle
+      (e.g. W<sup>+</sup> becomes W<sup>&minus;</sup>).
+      Self-conjugate particles like the photon, Z, gluon, and Higgs are unchanged.
+      Initial and final state particles are constrained to their respective sides of the diagram
+      to keep the process consistent with the enumerated diagrams.
+    </p>
+    <h3>Quick Guide</h3>
+    <p>
+      Click particle buttons to add to the initial or final state (up to 2 initial, 3 final).
+      Click the &times; on a particle tag to remove it, or use the <b>Clear</b> buttons to reset
+      the initial or final state.
+      Press <b>Generate Diagrams</b> to enumerate all tree-level diagrams for the selected process.
+      Click thumbnails in the gallery to view each diagram.
+    </p>
+    <p>
+      Drag vertices to explore different time orderings of the same amplitude.
+      Drag external particle labels to adjust their position (they stay on their side of the diagram).
+      Toggle interaction types (QED, weak, QCD, Yukawa, Higgs) to filter which vertices are used.
+      Choose <b>Formal</b>, <b>Marker</b>, or <b>Chalk</b> rendering styles,
+      and <b>Board</b>, <b>Paper</b>, or <b>Clean</b> backgrounds.
+    </p>
+    <p>
+      <b>Export SVG</b> downloads the diagram as a vector graphic.
+      <b>Export .excalidraw</b> saves in
+      <a href="https://excalidraw.com/" target="_blank">Excalidraw</a> format for further editing.
+    </p>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="controls" id="controls"></div>
+  <div class="canvas-area">
+    <svg id="diagram-svg" viewBox="0 0 600 400" style="width:100%;max-width:720px;height:auto;"></svg>
+    <div id="gallery-area"></div>
+    <div id="status-area"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// STANDARD MODEL PARTICLE TABLE
+// ═══════════════════════════════════════════════════════════════════
+// Each particle: id, label, antiId, type (fermion/boson/scalar),
+// charge (in units of e), color (1=singlet, 3=triplet, -3=antitriplet, 8=octet),
+// leptonN, baryonN (in units of 1/3 for quarks), weakI3, generation
+
+const SM = {};
+
+function defParticle(id, label, anti, type, charge, color, leptonN, baryonN3, gen) {
+  SM[id] = { id, label, anti, type, charge, color, leptonN, baryonN3, gen };
+}
+
+// Leptons (L=+1 for particles)
+defParticle("e-",      "e\u207B",     "e+",      "fermion", -1,   1, 1, 0, 1);
+defParticle("e+",      "e\u207A",     "e-",      "fermion", +1,   1,-1, 0, 1);
+defParticle("nu_e",    "\u03BD\u2091","nu_e~",   "fermion",  0,   1, 1, 0, 1);
+defParticle("nu_e~",   "\u03BD\u0305\u2091","nu_e","fermion", 0,  1,-1, 0, 1);
+
+defParticle("mu-",     "\u03BC\u207B","mu+",     "fermion", -1,   1, 1, 0, 2);
+defParticle("mu+",     "\u03BC\u207A","mu-",     "fermion", +1,   1,-1, 0, 2);
+defParticle("nu_mu",   "\u03BD\u03BC","nu_mu~",  "fermion",  0,   1, 1, 0, 2);
+defParticle("nu_mu~",  "\u03BD\u0305\u03BC","nu_mu","fermion",0,  1,-1, 0, 2);
+
+defParticle("tau-",    "\u03C4\u207B","tau+",    "fermion", -1,   1, 1, 0, 3);
+defParticle("tau+",    "\u03C4\u207A","tau-",    "fermion", +1,   1,-1, 0, 3);
+defParticle("nu_tau",  "\u03BD\u03C4","nu_tau~", "fermion",  0,   1, 1, 0, 3);
+defParticle("nu_tau~", "\u03BD\u0305\u03C4","nu_tau","fermion",0, 1,-1, 0, 3);
+
+// Quarks (B=+1/3 for quarks, stored as baryonN3=+1)
+defParticle("u",   "u",    "u~",  "fermion", +2/3, 3, 0, 1, 1);
+defParticle("u~",  "u\u0305","u",  "fermion", -2/3,-3, 0,-1, 1);
+defParticle("d",   "d",    "d~",  "fermion", -1/3, 3, 0, 1, 1);
+defParticle("d~",  "d\u0305","d",  "fermion", +1/3,-3, 0,-1, 1);
+
+defParticle("c",   "c",    "c~",  "fermion", +2/3, 3, 0, 1, 2);
+defParticle("c~",  "c\u0305","c",  "fermion", -2/3,-3, 0,-1, 2);
+defParticle("s",   "s",    "s~",  "fermion", -1/3, 3, 0, 1, 2);
+defParticle("s~",  "s\u0305","s",  "fermion", +1/3,-3, 0,-1, 2);
+
+defParticle("t",   "t",    "t~",  "fermion", +2/3, 3, 0, 1, 3);
+defParticle("t~",  "t\u0305","t",  "fermion", -2/3,-3, 0,-1, 3);
+defParticle("b",   "b",    "b~",  "fermion", -1/3, 3, 0, 1, 3);
+defParticle("b~",  "b\u0305","b",  "fermion", +1/3,-3, 0,-1, 3);
+
+// Gauge bosons
+defParticle("A",   "\u03B3",  "A",   "boson",  0,   1, 0, 0, 0); // photon
+defParticle("Z",   "Z",       "Z",   "boson",  0,   1, 0, 0, 0);
+defParticle("W+",  "W\u207A", "W-",  "boson", +1,   1, 0, 0, 0);
+defParticle("W-",  "W\u207B", "W+",  "boson", -1,   1, 0, 0, 0);
+defParticle("g",   "g",       "g",   "boson",  0,   8, 0, 0, 0); // gluon
+
+// Higgs
+defParticle("H",   "H",       "H",   "scalar", 0,   1, 0, 0, 0);
+
+
+// ═══════════════════════════════════════════════════════════════════
+// SM VERTEX TABLE
+// ═══════════════════════════════════════════════════════════════════
+// Each vertex: list of particle ids that can meet at a vertex.
+// For fermion-antifermion-boson, we store [f, f_bar, boson].
+// The enumeration algorithm will try all orientations.
+// "interaction" labels which force mediates this vertex.
+
+const VERTICES = [];
+function addVertex(particles, interaction) {
+  VERTICES.push({ particles, interaction });
+  // Auto-add charge conjugate (all particles -> antiparticles)
+  const conj = particles.map(p => SM[p].anti);
+  const same = particles.slice().sort().join(",") === conj.slice().sort().join(",");
+  if (!same) VERTICES.push({ particles: conj, interaction });
+}
+
+// Helper: all charged fermions
+const chargedLeptons = ["e-","mu-","tau-"];
+const neutrinos = ["nu_e","nu_mu","nu_tau"];
+const upQuarks = ["u","c","t"];
+const downQuarks = ["d","s","b"];
+const allQuarks = [...upQuarks, ...downQuarks];
+
+// ── QED: f-fbar-photon (all charged fermions) ──
+chargedLeptons.forEach(f => { addVertex([f, SM[f].anti, "A"], "QED"); });
+upQuarks.forEach(f =>   { addVertex([f, SM[f].anti, "A"], "QED"); });
+downQuarks.forEach(f => { addVertex([f, SM[f].anti, "A"], "QED"); });
+
+// ── Weak neutral current: f-fbar-Z (all fermions) ──
+[...chargedLeptons, ...neutrinos].forEach(f => { addVertex([f, SM[f].anti, "Z"], "weak"); });
+allQuarks.forEach(f => { addVertex([f, SM[f].anti, "Z"], "weak"); });
+
+// ── Weak charged current: all-incoming convention ──
+// [l+, nu_l, W-] : charge +1+0-1=0, lepton -1+1+0=0. Auto-adds conjugate [l-, nu_l~, W+].
+chargedLeptons.forEach((l, i) => {
+  const nu = neutrinos[i];
+  addVertex([SM[l].anti, nu, "W-"], "weak");   // e+, nu_e, W-
+});
+
+// [u~, d, W+] : charge -2/3-1/3+1=0, baryon -1+1+0=0. Auto-adds conjugate [u, d~, W-].
+// Full CKM: every up-type couples to every down-type via W.
+upQuarks.forEach((u) => {
+  downQuarks.forEach((d) => {
+    addVertex([SM[u].anti, d, "W+"], "weak");    // u~, d, W+
+  });
+});
+
+// ── QCD: quark-antiquark-gluon ──
+allQuarks.forEach(q => { addVertex([q, SM[q].anti, "g"], "QCD"); });
+
+// ── Triple gluon ──
+addVertex(["g", "g", "g"], "QCD");
+
+// ── Quartic gluon ──
+addVertex(["g", "g", "g", "g"], "QCD");
+
+// ── Triple gauge: WWV ──
+addVertex(["W+", "W-", "A"], "weak");
+addVertex(["W+", "W-", "Z"], "weak");
+
+// ── Quartic gauge ──
+addVertex(["W+", "W-", "W+", "W-"], "weak");
+addVertex(["W+", "W-", "Z", "Z"], "weak");
+addVertex(["W+", "W-", "Z", "A"], "weak");
+addVertex(["W+", "W-", "A", "A"], "weak");
+
+// ── Yukawa: f-fbar-H (all massive fermions) ──
+chargedLeptons.forEach(f => { addVertex([f, SM[f].anti, "H"], "Yukawa"); });
+allQuarks.forEach(f => { addVertex([f, SM[f].anti, "H"], "Yukawa"); });
+
+// ── Higgs-gauge ──
+addVertex(["W+", "W-", "H"], "Higgs");
+addVertex(["Z", "Z", "H"], "Higgs");
+addVertex(["W+", "W-", "H", "H"], "Higgs");
+addVertex(["Z", "Z", "H", "H"], "Higgs");
+
+// ── Higgs self-coupling ──
+addVertex(["H", "H", "H"], "Higgs");
+addVertex(["H", "H", "H", "H"], "Higgs");
+
+
+// ═══════════════════════════════════════════════════════════════════
+// CONSERVATION LAW CHECKER
+// ═══════════════════════════════════════════════════════════════════
+function checkConservation(initial, final) {
+  const errors = [];
+  const sum = (arr, prop) => arr.reduce((s, id) => s + (SM[id][prop] || 0), 0);
+
+  const qi = sum(initial, "charge"), qf = sum(final, "charge");
+  if (Math.abs(qi - qf) > 1e-9) errors.push(`Charge: ${qi.toFixed(1)} -> ${qf.toFixed(1)}`);
+
+  const bi = sum(initial, "baryonN3"), bf = sum(final, "baryonN3");
+  if (bi !== bf) errors.push(`Baryon number: ${bi}/3 -> ${bf}/3`);
+
+  const li = sum(initial, "leptonN"), lf = sum(final, "leptonN");
+  if (li !== lf) errors.push(`Lepton number: ${li} -> ${lf}`);
+
+  // Color: initial and final must both be singlets
+  // Simple check: sum of color reps should balance
+  // For proper check: count (3s - 3bars) must be equal
+  const colorCount = (arr) => {
+    let n3 = 0, n3b = 0, n8 = 0;
+    arr.forEach(id => {
+      const c = SM[id].color;
+      if (c === 3) n3++;
+      else if (c === -3) n3b++;
+      else if (c === 8) n8++;
+    });
+    return { n3, n3b, n8 };
+  };
+  const ci = colorCount(initial), cf = colorCount(final);
+  // Net color charge (triplets - antitriplets) must be conserved
+  if ((ci.n3 - ci.n3b) !== (cf.n3 - cf.n3b)) {
+    errors.push(`Color: net triplets ${ci.n3-ci.n3b} -> ${cf.n3-cf.n3b}`);
+  }
+  // Each side must be able to form a color singlet
+  // (This is a simplified check -- proper check would use SU(3) decomposition)
+
+  return errors;
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+// TREE-LEVEL DIAGRAM ENUMERATION
+// ═══════════════════════════════════════════════════════════════════
+// Vertex table uses Lagrangian field convention.
+// An OUTGOING particle p at a vertex matches the field SM[p].anti.
+// An INCOMING particle p matches the field p directly.
+
+function canFormVertex3raw(f1, f2, f3, enabledInteractions) {
+  for (const v of VERTICES) {
+    if (v.particles.length !== 3 || !enabledInteractions.has(v.interaction)) continue;
+    const vp = v.particles;
+    const perms = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+    for (const [a,b,c] of perms) {
+      if (vp[a]===f1 && vp[b]===f2 && vp[c]===f3) return v.interaction;
+    }
+  }
+  return null;
+}
+
+// For the internal propagator: if X goes OUT from a vertex, the vertex sees X's anti.
+// If X comes IN to a vertex, the vertex sees X itself.
+// External particles are always listed as-is (no crossing).
+function checkVertex3(p1,d1, p2,d2, p3,d3, ei) {
+  // All-incoming vertex convention with uniform crossing.
+  // Outgoing particles (external or internal) are crossed: p -> SM[p].anti
+  // Incoming particles are unchanged.
+  function field(pid, dir) {
+    return (dir === "out" || dir === "int_out") ? SM[pid].anti : pid;
+  }
+  return canFormVertex3raw(field(p1,d1), field(p2,d2), field(p3,d3), ei);
+}
+
+function enumerateTreeLevel2to2(initial, final, ei) {
+  const in1=initial[0], in2=initial[1], f1=final[0], f2=final[1];
+  const diagrams=[], seen=new Set(), allP=Object.keys(SM);
+  // s: v1(in1:in, in2:in, X:out) --- v2(X:in, f1:out, f2:out)
+  allP.forEach(X=>{
+    if(!checkVertex3(in1,"in",in2,"in",X,"int_out",ei))return;
+    if(!checkVertex3(X,"in",f1,"out",f2,"out",ei))return;
+    const k=`s:${X}`;if(!seen.has(k)){seen.add(k);diagrams.push(makeSChannelDiagram(initial,final,X));}
+  });
+  // t: v1(in1:in, f1:out, X:out) --- v2(X:in, in2:in, f2:out)
+  allP.forEach(X=>{
+    if(!checkVertex3(in1,"in",f1,"out",X,"int_out",ei))return;
+    if(!checkVertex3(X,"in",in2,"in",f2,"out",ei))return;
+    const k=`t:${X}`;if(!seen.has(k)){seen.add(k);diagrams.push(makeTChannelDiagram(initial,final,X));}
+  });
+  // u: v1(in1:in, f2:out, X:out) --- v2(X:in, in2:in, f1:out)
+  allP.forEach(X=>{
+    if(!checkVertex3(in1,"in",f2,"out",X,"int_out",ei))return;
+    if(!checkVertex3(X,"in",in2,"in",f1,"out",ei))return;
+    const k=`u:${X}`;if(!seen.has(k)){seen.add(k);diagrams.push(makeUChannelDiagram(initial,final,X));}
+  });
+  return diagrams;
+}
+
+// ─── 1->2 decay: single vertex ─────────────────────────────────────
+function enumerateDecay1to2(initial, final, ei) {
+  const in1=initial[0];
+  const diagrams=[];
+  // Single vertex: in1 incoming, final[0] and final[1] outgoing.
+  // Uniform crossing: outgoing particles get crossed.
+  if (checkVertex3(in1,"in", final[0],"out", final[1],"out", ei)) {
+    diagrams.push({
+      name:`${SM[in1].label} decay`,
+      description:`${SM[in1].label} \u2192 ${SM[final[0]].label} ${SM[final[1]].label}`,
+      order:1, channel:"decay",
+      vertices:[{id:"v1",x:300,y:200}],
+      propagators:[
+        {id:"p1",from:"in1",to:"v1",particle:in1},
+        {id:"p2",from:"v1",to:"out1",particle:final[0]},
+        {id:"p3",from:"v1",to:"out2",particle:final[1]},
+      ],
+      externals:{
+        in1:{x:80,y:200,label:SM[in1].label,side:"left"},
+        out1:{x:530,y:75,label:SM[final[0]].label,side:"right"},
+        out2:{x:530,y:325,label:SM[final[1]].label,side:"right"},
+      },
+    });
+  }
+  return diagrams;
+}
+
+// ─── 1->3 three-body decay: two vertices, one internal propagator ──
+function enumerateDecay1to3(initial, final, ei) {
+  const in1=initial[0], diagrams=[], seen=new Set(), allP=Object.keys(SM);
+  for (let pick=0; pick<3; pick++) {
+    const fv1=final[pick], fv2=final.filter((_,i)=>i!==pick);
+    allP.forEach(X=>{
+      // v1(in1:in, fv1:out, X:out) --- v2(X:in, fv2[0]:out, fv2[1]:out)
+      if(!checkVertex3(in1,"in",fv1,"out",X,"int_out",ei))return;
+      if(!checkVertex3(X,"in",fv2[0],"out",fv2[1],"out",ei))return;
+      const key=`1to3:${pick}:${X}`;
+      if(seen.has(key))return; seen.add(key);
+      // Angular layout: incoming horizontal, v1 fans up+down, v2 fans its outputs
+      const v1x=220, v1y=200, v2x=400, v2y=270;
+      // Output from v1 goes up-right at a steeper angle than propagator mirror
+      const propAng=Math.atan2(v2y-v1y,v2x-v1x);
+      const outAng1=-(propAng + 0.35);  // steeper upward than mirror
+      const R1=200;
+      const oa_x=Math.round(v1x+R1*Math.cos(outAng1));
+      const oa_y=Math.round(v1y+R1*Math.sin(outAng1));
+      // Outputs from v2: fan +/- 30 deg from slightly-right of propagator direction
+      const fanBase=Math.atan2(v2y-v1y,v2x-v1x)*0.3;  // slight downward bias
+      const fanSpread=0.75;  // ~43 degrees
+      const R2=160;
+      const ob_x=Math.round(v2x+R2*Math.cos(fanBase-fanSpread));
+      const ob_y=Math.round(v2y+R2*Math.sin(fanBase-fanSpread));
+      const oc_x=Math.round(v2x+R2*Math.cos(fanBase+fanSpread));
+      const oc_y=Math.round(v2y+R2*Math.sin(fanBase+fanSpread));
+      diagrams.push({
+        name:`3-body (${SM[X].label})`,
+        description:`${SM[in1].label} \u2192 ${final.map(f=>SM[f].label).join(" ")}`,
+        order:2, channel:"3-body",
+        vertices:[{id:"v1",x:v1x,y:v1y},{id:"v2",x:v2x,y:v2y}],
+        propagators:[
+          {id:"p1",from:"in1",to:"v1",particle:in1},
+          {id:"p2",from:"v1",to:"out_a",particle:fv1},
+          {id:"p3",from:"v1",to:"v2",particle:X},
+          {id:"p4",from:"v2",to:"out_b",particle:fv2[0]},
+          {id:"p5",from:"v2",to:"out_c",particle:fv2[1]},
+        ],
+        externals:{
+          in1:{x:60,y:200,label:SM[in1].label,side:"left"},
+          out_a:{x:Math.min(550,Math.max(400,oa_x)),y:Math.max(45,Math.min(360,oa_y)),label:SM[fv1].label,side:"right"},
+          out_b:{x:Math.min(550,Math.max(400,ob_x)),y:Math.max(45,Math.min(360,ob_y)),label:SM[fv2[0]].label,side:"right"},
+          out_c:{x:Math.min(550,Math.max(400,oc_x)),y:Math.max(45,Math.min(360,oc_y)),label:SM[fv2[1]].label,side:"right"},
+        },
+      });
+    });
+  }
+  return diagrams;
+}
+
+// ─── 2->3 scattering: three vertices, two internal propagators ─────
+function enumerateScattering2to3(initial, final, ei) {
+  const diagrams=[], seen=new Set(), allP=Object.keys(SM);
+  const in1=initial[0], in2=initial[1];
+
+  // Type A: s-channel start
+  // v1(in1:in, in2:in, X1:out) -- v2(X1:in, outMid:out, X2:out) -- v3(X2:in, outEnd0:out, outEnd1:out)
+  for (let mid=0; mid<3; mid++) {
+    const outMid=final[mid], outEnd=final.filter((_,i)=>i!==mid);
+    allP.forEach(X1=>{
+      if(!checkVertex3(in1,"in",in2,"in",X1,"int_out",ei))return;
+      allP.forEach(X2=>{
+        if(!checkVertex3(X1,"in",outMid,"out",X2,"int_out",ei))return;
+        if(!checkVertex3(X2,"in",outEnd[0],"out",outEnd[1],"out",ei))return;
+        const key=`A:${mid}:${X1}:${X2}`;if(seen.has(key))return;seen.add(key);
+        const yOuts=[80,200,320];
+        diagrams.push({
+          name:`s+decay (${SM[X1].label},${SM[X2].label})`,
+          description:`${SM[in1].label} ${SM[in2].label} \u2192 ${final.map(f=>SM[f].label).join(" ")}`,
+          order:3, channel:"s-chain",
+          vertices:[{id:"v1",x:180,y:200},{id:"v2",x:320,y:200},{id:"v3",x:460,y:200}],
+          propagators:[
+            {id:"p1",from:"in1",to:"v1",particle:in1},
+            {id:"p2",from:"v1",to:"in2",particle:SM[in2].anti},
+            {id:"p3",from:"v1",to:"v2",particle:X1},
+            {id:"p4",from:"v2",to:"out_a",particle:outMid},
+            {id:"p5",from:"v2",to:"v3",particle:X2},
+            {id:"p6",from:"v3",to:"out_b",particle:outEnd[0]},
+            {id:"p7",from:"v3",to:"out_c",particle:outEnd[1]},
+          ],
+          externals:{
+            in1:{x:60,y:120,label:SM[in1].label,side:"left"},
+            in2:{x:60,y:280,label:SM[in2].label,side:"left"},
+            out_a:{x:400,y:yOuts[mid],label:SM[outMid].label,side:"right"},
+            out_b:{x:540,y:yOuts.filter((_,j)=>j!==mid)[0],label:SM[outEnd[0]].label,side:"right"},
+            out_c:{x:540,y:yOuts.filter((_,j)=>j!==mid)[1],label:SM[outEnd[1]].label,side:"right"},
+          },
+        });
+      });
+    });
+  }
+
+  // Type B: t-channel chain
+  // v1(in1:in, outV1:out, X1:out) -- v2(X1:in, outMid:out, X2:out) -- v3(X2:in, in2:in, outV3:out)
+  for (let mid=0; mid<3; mid++) {
+    const outMid=final[mid], outEnds=final.filter((_,i)=>i!==mid);
+    for (let flip=0; flip<2; flip++) {
+      const outV1=outEnds[flip], outV3=outEnds[1-flip];
+      allP.forEach(X1=>{
+        if(!checkVertex3(in1,"in",outV1,"out",X1,"int_out",ei))return;
+        allP.forEach(X2=>{
+          if(!checkVertex3(X1,"in",outMid,"out",X2,"int_out",ei))return;
+          if(!checkVertex3(X2,"in",in2,"in",outV3,"out",ei))return;
+          const key=`B:${mid}:${flip}:${X1}:${X2}`;if(seen.has(key))return;seen.add(key);
+          diagrams.push({
+            name:`t-chain (${SM[X1].label},${SM[X2].label})`,
+            description:`${SM[in1].label} ${SM[in2].label} \u2192 ${final.map(f=>SM[f].label).join(" ")}`,
+            order:3, channel:"t-chain",
+            vertices:[{id:"v1",x:180,y:120},{id:"v2",x:320,y:200},{id:"v3",x:460,y:280}],
+            propagators:[
+              {id:"p1",from:"in1",to:"v1",particle:in1},
+              {id:"p2",from:"v1",to:"out_a",particle:outV1},
+              {id:"p3",from:"v1",to:"v2",particle:X1},
+              {id:"p4",from:"v2",to:"out_b",particle:outMid},
+              {id:"p5",from:"v2",to:"v3",particle:X2},
+              {id:"p6",from:"in2",to:"v3",particle:in2},
+              {id:"p7",from:"v3",to:"out_c",particle:outV3},
+            ],
+            externals:{
+              in1:{x:60,y:80,label:SM[in1].label,side:"left"},
+              in2:{x:60,y:320,label:SM[in2].label,side:"left"},
+              out_a:{x:300,y:40,label:SM[outV1].label,side:"right"},
+              out_b:{x:420,y:120,label:SM[outMid].label,side:"right"},
+              out_c:{x:540,y:320,label:SM[outV3].label,side:"right"},
+            },
+          });
+        });
+      });
+    }
+  }
+  return diagrams;
+}
+
+// ─── Master enumeration dispatcher ─────────────────────────────────
+function enumerateDiagrams(initial, final, enabledInteractions) {
+  const ni = initial.length, nf = final.length;
+  if (ni === 1 && nf === 2) return enumerateDecay1to2(initial, final, enabledInteractions);
+  if (ni === 1 && nf === 3) return enumerateDecay1to3(initial, final, enabledInteractions);
+  if (ni === 2 && nf === 2) return enumerateTreeLevel2to2(initial, final, enabledInteractions);
+  if (ni === 2 && nf === 3) return enumerateScattering2to3(initial, final, enabledInteractions);
+  return [];
+}
+// ═══════════════════════════════════════════════════════════════════
+function makeSChannelDiagram(initial, final, internal) {
+  const ptype = SM[internal].type === "fermion" ? internal : internal;
+  return {
+    name: `s-channel (${SM[internal].label})`,
+    description: `${SM[initial[0]].label} ${SM[initial[1]].label} \u2192 ${SM[final[0]].label} ${SM[final[1]].label}`,
+    order: 2,
+    channel: "s",
+    internalParticle: internal,
+    vertices: [{id:"v1",x:220,y:200},{id:"v2",x:380,y:200}],
+    propagators: [
+      {id:"p1",from:"in1",to:"v1",particle:initial[0]},
+      {id:"p2",from:"v1",to:"in2",particle:SM[initial[1]].anti},
+      {id:"p3",from:"v2",to:"out1",particle:final[0]},
+      {id:"p4",from:"out2",to:"v2",particle:SM[final[1]].anti},
+      {id:"p5",from:"v1",to:"v2",particle:internal},
+    ],
+    externals: {
+      in1:{x:80,y:90,label:SM[initial[0]].label,side:"left"},
+      in2:{x:80,y:310,label:SM[initial[1]].label,side:"left"},
+      out1:{x:530,y:90,label:SM[final[0]].label,side:"right"},
+      out2:{x:530,y:310,label:SM[final[1]].label,side:"right"},
+    },
+  };
+}
+
+function makeTChannelDiagram(initial, final, internal) {
+  return {
+    name: `t-channel (${SM[internal].label})`,
+    description: `${SM[initial[0]].label} ${SM[initial[1]].label} \u2192 ${SM[final[0]].label} ${SM[final[1]].label}`,
+    order: 2,
+    channel: "t",
+    internalParticle: internal,
+    vertices: [{id:"v1",x:300,y:120},{id:"v2",x:300,y:280}],
+    propagators: [
+      {id:"p1",from:"in1",to:"v1",particle:initial[0]},
+      {id:"p2",from:"v1",to:"out1",particle:final[0]},
+      {id:"p3",from:"in2",to:"v2",particle:initial[1]},
+      {id:"p4",from:"v2",to:"out2",particle:final[1]},
+      {id:"p5",from:"v1",to:"v2",particle:internal},
+    ],
+    externals: {
+      in1:{x:80,y:80,label:SM[initial[0]].label,side:"left"},
+      in2:{x:80,y:320,label:SM[initial[1]].label,side:"left"},
+      out1:{x:520,y:80,label:SM[final[0]].label,side:"right"},
+      out2:{x:520,y:320,label:SM[final[1]].label,side:"right"},
+    },
+  };
+}
+
+function makeUChannelDiagram(initial, final, internal) {
+  return {
+    name: `u-channel (${SM[internal].label})`,
+    description: `${SM[initial[0]].label} ${SM[initial[1]].label} \u2192 ${SM[final[0]].label} ${SM[final[1]].label}`,
+    order: 2,
+    channel: "u",
+    internalParticle: internal,
+    vertices: [{id:"v1",x:300,y:120},{id:"v2",x:300,y:280}],
+    propagators: [
+      {id:"p1",from:"in1",to:"v1",particle:initial[0]},
+      {id:"p2",from:"v1",to:"out2",particle:final[1]},
+      {id:"p3",from:"in2",to:"v2",particle:initial[1]},
+      {id:"p4",from:"v2",to:"out1",particle:final[0]},
+      {id:"p5",from:"v1",to:"v2",particle:internal},
+    ],
+    externals: {
+      in1:{x:80,y:80,label:SM[initial[0]].label,side:"left"},
+      in2:{x:80,y:320,label:SM[initial[1]].label,side:"left"},
+      out1:{x:520,y:80,label:SM[final[0]].label,side:"right"},
+      out2:{x:520,y:320,label:SM[final[1]].label,side:"right"},
+    },
+  };
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+// RENDERING ENGINE (carried over from v3, adapted for SM particles)
+// ═══════════════════════════════════════════════════════════════════
+const THEMES = {
+  blackboard: {bg:"#1a2332",text:"#d4dce8",dim:"#6b7f99",vertex:"#c0cde0",accent:"#f0d060"},
+  paper: {bg:"#f5f0e8",text:"#2c2416",dim:"#8c7e6a",vertex:"#3c3020",accent:"#b8860b"},
+  clean: {bg:"#ffffff",text:"#1a1a2e",dim:"#8888aa",vertex:"#1e293b",accent:"#2563eb"},
+};
+
+// Color by particle type and charge
+function propColor(particleId, theme) {
+  const p = SM[particleId];
+  if (!p) return theme.text;
+  const dark = (theme === THEMES.blackboard);
+  if (p.type === "scalar") return dark ? "#a5b4fc" : "#7c3aed";
+  if (particleId === "A" || particleId === "Z" || particleId === "W+" || particleId === "W-")
+    return dark ? "#f0d060" : "#b45309";
+  if (particleId === "g") return dark ? "#60d89c" : "#059669";
+  if (p.charge > 0) return dark ? "#f0a0a0" : "#dc2626";
+  if (p.charge < 0) return dark ? "#7cb3f0" : "#1d4ed8";
+  return dark ? "#90c0e0" : "#4488bb";
+}
+
+// Determine propagator line style from particle type
+function propStyle(particleId) {
+  const p = SM[particleId];
+  if (!p) return "fermion";
+  if (p.type === "scalar") return "scalar";
+  if (p.type === "boson") {
+    if (particleId === "g") return "gluon";
+    return "photon"; // photon, W, Z all get wavy lines
+  }
+  return "fermion";
+}
+
+const W = 600, H = 400;
+const svg = document.getElementById("diagram-svg");
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k,v] of Object.entries(attrs||{})) el.setAttribute(k, v);
+  return el;
+}
+
+// ─── Jitter for chalk mode ──────────────────────────────────────────
+function jitter(val, amount, seed) {
+  const s = Math.sin(seed * 127.1 + val * 311.7) * 43758.5453;
+  return (s - Math.floor(s) - 0.5) * 2 * amount;
+}
+
+// ─── Render mode properties ────────────────────────────────────────
+function lineWidth() {
+  return state.renderMode === "marker" ? 3.2 : state.renderMode === "chalk" ? 2.4 : 2;
+}
+function labelFont() {
+  if (state.renderMode === "marker") return "'Architects Daughter','Caveat',cursive";
+  if (state.renderMode === "chalk") return "'Caveat','Patrick Hand',cursive";
+  return "'Crimson Pro','Palatino',serif";
+}
+
+function addChalkFilter(svg) {
+  const defs = svgEl("defs");
+  defs.innerHTML = `
+    <filter id="chalkStroke" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence baseFrequency="0.65" numOctaves="3" seed="8" type="fractalNoise"/>
+      <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+  svg.appendChild(defs);
+}
+
+// ─── Drawing functions ─────────────────────────────────────────────
+function drawFermion(g, x1,y1,x2,y2, color, mode, unused, seed) {
+  const dx=x2-x1, dy=y2-y1, len=Math.sqrt(dx*dx+dy*dy)||1;
+  const nx=dx/len, ny=dy/len;
+  const lw = lineWidth();
+  const attrs = {stroke:color, "stroke-width":String(lw), fill:"none", "stroke-linecap":"round"};
+  if (mode === "chalk") attrs.filter = "url(#chalkStroke)";
+  if (mode === "marker" || mode === "chalk") {
+    const steps = Math.max(4, Math.round(len/30));
+    let d = `M ${x1} ${y1}`;
+    for (let i=1; i<=steps; i++) {
+      const t=i/steps;
+      const jAmt = mode==="chalk" ? 1.2 : 0.4;
+      const x=x1+(x2-x1)*t + jitter(i, jAmt, seed+i*7);
+      const y=y1+(y2-y1)*t + jitter(i, jAmt, seed+i*13);
+      d += i===steps ? ` L ${x2} ${y2}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    g.appendChild(svgEl("path", {...attrs, d}));
+  } else {
+    g.appendChild(svgEl("line",{x1,y1,x2,y2,...attrs}));
+  }
+  const mx=(x1+x2)/2, my=(y1+y2)/2, sz=mode==="formal"?8:9;
+  g.appendChild(svgEl("polygon",{points:`${mx+nx*sz},${my+ny*sz} ${mx-nx*3-ny*sz*0.55},${my-ny*3+nx*sz*0.55} ${mx-nx*3+ny*sz*0.55},${my-ny*3-nx*sz*0.55}`,fill:color}));
+}
+
+function drawPhoton(g, x1,y1,x2,y2, color, mode, unused, seed) {
+  const dx=x2-x1,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy)||1;
+  const perpX=-dy/len, perpY=dx/len;
+  const lw = lineWidth();
+  const waves=Math.max(4,Math.round(len/20)), amp=mode==="formal"?7:8;
+  const numPts=Math.max(40,Math.round(len/2.5));
+  let d="";
+  for (let i=0;i<=numPts;i++) {
+    const t=i/numPts, bx=x1+dx*t, by=y1+dy*t;
+    const taper=Math.min(1,Math.min(t,1-t)*8);
+    const wave=Math.sin(t*waves*2*Math.PI)*amp*taper;
+    const jAmt = mode==="chalk" ? 0.8 : mode==="marker" ? 0.3 : 0;
+    const jx=jitter(i,jAmt,seed+i*7), jy=jitter(i,jAmt,seed+i*13);
+    const px=bx+perpX*wave+jx, py=by+perpY*wave+jy;
+    d+=i===0?`M ${px.toFixed(1)} ${py.toFixed(1)}`:` L ${px.toFixed(1)} ${py.toFixed(1)}`;
+  }
+  const attrs = {d, stroke:color, "stroke-width":String(lw), fill:"none", "stroke-linecap":"round"};
+  if (mode==="chalk") attrs.filter = "url(#chalkStroke)";
+  g.appendChild(svgEl("path", attrs));
+}
+
+function drawGluon(g, x1,y1,x2,y2, color, mode, unused, seed) {
+  const dx=x2-x1,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy)||1;
+  const nxD=dx/len,nyD=dy/len,perpX=-nyD,perpY=nxD;
+  const lw = lineWidth();
+  const numLoops=Math.max(3,Math.round(len/22)), numPts=numLoops*24, loopR=mode==="formal"?9:10;
+  let d="";
+  for (let i=0;i<=numPts;i++) {
+    const t=i/numPts, bx=x1+dx*t, by=y1+dy*t;
+    const phase=t*numLoops*2*Math.PI;
+    const r=loopR*Math.sin(phase), fwd=loopR*0.3*(Math.cos(phase)-1);
+    const taper=Math.min(1,Math.min(t,1-t)*5);
+    const jAmt = mode==="chalk" ? 0.5 : mode==="marker" ? 0.2 : 0;
+    const jx=jitter(i,jAmt,seed+i*7), jy=jitter(i,jAmt,seed+i*11);
+    const px=bx+perpX*r*taper+nxD*fwd*taper+jx, py=by+perpY*r*taper+nyD*fwd*taper+jy;
+    d+=i===0?`M ${px.toFixed(1)} ${py.toFixed(1)}`:` L ${px.toFixed(1)} ${py.toFixed(1)}`;
+  }
+  const attrs = {d, stroke:color, "stroke-width":String(lw), fill:"none", "stroke-linecap":"round"};
+  if (mode==="chalk") attrs.filter = "url(#chalkStroke)";
+  g.appendChild(svgEl("path", attrs));
+}
+
+function drawScalar(g, x1,y1,x2,y2, color, mode, unused, seed) {
+  const lw = lineWidth();
+  const dashLen = mode==="formal" ? "8 5" : "10 6";
+  const attrs = {stroke:color, "stroke-width":String(lw), fill:"none", "stroke-linecap":"round", "stroke-dasharray":dashLen};
+  if (mode==="chalk") attrs.filter = "url(#chalkStroke)";
+  if (mode==="marker" || mode==="chalk") {
+    const dx=x2-x1,dy=y2-y1;
+    const steps = Math.max(4, Math.round(Math.sqrt(dx*dx+dy*dy)/30));
+    let d = `M ${x1} ${y1}`;
+    for (let i=1; i<=steps; i++) {
+      const t=i/steps;
+      const jAmt = mode==="chalk" ? 1 : 0.3;
+      const x=x1+dx*t + jitter(i, jAmt, seed+i*7);
+      const y=y1+dy*t + jitter(i, jAmt, seed+i*13);
+      d += i===steps ? ` L ${x2} ${y2}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    g.appendChild(svgEl("path", {...attrs, d}));
+  } else {
+    g.appendChild(svgEl("line",{x1,y1,x2,y2,...attrs}));
+  }
+}
+
+function getPos(diagram, id) {
+  const v = diagram.vertices.find(v=>v.id===id);
+  if (v) return {x:v.x,y:v.y};
+  const ext = diagram.externals[id];
+  if (ext) return {x:ext.x,y:ext.y};
+  return {x:300,y:200};
+}
+
+// ─── Anti-collinearity: ensure no two lines at a vertex are nearly 180 deg apart
+function fixCollinearity(diagram) {
+  const THRESHOLD = 25 * Math.PI / 180;  // 25 degrees from 180 = nearly straight
+  const NUDGE = 60;  // pixels to move external endpoints
+
+  diagram.vertices.forEach(vtx => {
+    // Find all propagators connected to this vertex
+    const connected = [];
+    diagram.propagators.forEach(p => {
+      if (p.from === vtx.id) connected.push({ propId: p.id, otherId: p.to, dir: "out" });
+      if (p.to === vtx.id) connected.push({ propId: p.id, otherId: p.from, dir: "in" });
+    });
+    if (connected.length < 2) return;
+
+    // Compute angle from vertex to each connected endpoint
+    const angles = connected.map(c => {
+      const other = getPos(diagram, c.otherId);
+      return { ...c, angle: Math.atan2(other.y - vtx.y, other.x - vtx.x), pos: other };
+    });
+
+    // Check all pairs for near-collinearity (angle diff close to PI)
+    for (let i = 0; i < angles.length; i++) {
+      for (let j = i + 1; j < angles.length; j++) {
+        let diff = Math.abs(angles[i].angle - angles[j].angle);
+        if (diff > Math.PI) diff = 2 * Math.PI - diff;
+        if (Math.abs(diff - Math.PI) < THRESHOLD) {
+          // These two lines are nearly collinear through the vertex.
+          // Nudge any external endpoints perpendicular to the line.
+          [angles[i], angles[j]].forEach(a => {
+            const ext = diagram.externals[a.otherId];
+            if (!ext) return;  // only nudge externals, not other vertices
+            if (ext.side === "left") return;  // never nudge incoming particles
+            // Compute perpendicular direction to the line from vertex to this external
+            const dx = ext.x - vtx.x, dy = ext.y - vtx.y;
+            const len = Math.sqrt(dx*dx + dy*dy) || 1;
+            const perpX = -dy/len, perpY = dx/len;
+            // Nudge perpendicular -- direction chosen to spread away from center
+            const centerY = 200;  // diagram center
+            const sign = (ext.y + perpY * NUDGE > centerY) ? -1 : 1;
+            ext.y += sign * NUDGE * 0.7;
+            // Clamp to diagram bounds
+            ext.y = Math.max(40, Math.min(370, ext.y));
+          });
+        }
+      }
+    }
+  });
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+// MAIN RENDER
+// ═══════════════════════════════════════════════════════════════════
+// ─── Render particle label with proper super/subscripts via tspan ───
+function setParticleLabel(textEl, label, fontSize) {
+  // Parse Unicode super/subscripts and render as tspan for proper spacing
+  const sz = parseInt(fontSize) || 20;
+  const supSz = Math.round(sz * 0.65);
+  const subSz = Math.round(sz * 0.65);
+  const supDy = -Math.round(sz * 0.35);
+  const subDy = Math.round(sz * 0.25);
+  
+  let html = "";
+  let inSup = false, inSub = false;
+  for (const ch of label) {
+    const code = ch.codePointAt(0);
+    // Unicode superscripts: ⁺(207A) ⁻(207B) ⁰(2070)..⁹(2079)
+    if (code === 0x207A || code === 0x207B || (code >= 0x2070 && code <= 0x2079)) {
+      const mapped = code === 0x207A ? "+" : code === 0x207B ? "\u2212" : 
+                     String.fromCharCode(0x30 + code - 0x2070);
+      if (!inSup) { html += `<tspan font-size="${supSz}" dy="${supDy}">`; inSup = true; }
+      html += mapped;
+    }
+    // Unicode subscripts: ₑ(2091) ₀(2080)..₉(2089)  
+    else if (code === 0x2091 || (code >= 0x2080 && code <= 0x2089)) {
+      const mapped = code === 0x2091 ? "e" : String.fromCharCode(0x30 + code - 0x2080);
+      if (inSup) { html += `</tspan><tspan dy="${-supDy}">`; html += `</tspan>`; inSup = false; }
+      if (!inSub) { html += `<tspan font-size="${subSz}" dy="${subDy}">`; inSub = true; }
+      html += mapped;
+    }
+    else {
+      if (inSup) { html += `</tspan><tspan dy="${-supDy}"></tspan>`; inSup = false; }
+      if (inSub) { html += `</tspan><tspan dy="${-subDy}"></tspan>`; inSub = false; }
+      html += ch;  // combining chars like \u0305 (overline) pass through
+    }
+  }
+  if (inSup) html += `</tspan><tspan dy="${-supDy}"></tspan>`;
+  if (inSub) html += `</tspan><tspan dy="${-subDy}"></tspan>`;
+  
+  textEl.innerHTML = html;
+}
+
+function renderDiagram(diagram) {
+  fixCollinearity(diagram);
+  const theme = THEMES[state.bg];
+  svg.innerHTML = "";
+  svg.style.border = `1px solid ${state.bg==="blackboard"?"#2a3a50":"#ccc"}`;
+
+  svg.appendChild(svgEl("rect",{width:W,height:H,fill:theme.bg,rx:5}));
+
+  if (state.bg==="paper") for(let i=0;i<18;i++) svg.appendChild(svgEl("line",{x1:0,y1:i*24+8,x2:W,y2:i*24+8,stroke:"#e0d6c4","stroke-width":"0.4"}));
+  if (state.bg==="blackboard") {
+    const defs=svgEl("defs"); defs.innerHTML='<filter id="cn"><feTurbulence baseFrequency="0.8" numOctaves="3" seed="5"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0.025"/></feComponentTransfer></filter>';
+    svg.appendChild(defs);
+    svg.appendChild(svgEl("rect",{width:W,height:H,filter:"url(#cn)",opacity:"0.6"}));
+  }
+
+  // Time arrow
+  const defs2=svgEl("defs"); defs2.innerHTML='<marker id="tA" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5Z" fill="'+theme.dim+'"/></marker>';
+  svg.appendChild(defs2);
+  svg.appendChild(svgEl("line",{x1:50,y1:H-22,x2:W-70,y2:H-22,stroke:theme.dim,"stroke-width":"0.8","marker-end":"url(#tA)",opacity:"0.4"}));
+  const tt=svgEl("text",{x:W/2,y:H-8,"text-anchor":"middle",fill:theme.dim,"font-size":"10","font-family":"'JetBrains Mono',monospace","font-style":"italic",opacity:"0.4"});
+  tt.textContent="time"; svg.appendChild(tt);
+
+  // Propagators
+  const propGroup=svgEl("g");
+  diagram.propagators.forEach((prop,idx)=>{
+    const from=getPos(diagram,prop.from), to=getPos(diagram,prop.to);
+    const color=propColor(prop.particle, theme);
+    const style=propStyle(prop.particle);
+    const args=[propGroup, from.x,from.y,to.x,to.y, color, state.renderMode, 0, idx*37+7];
+    if (style==="fermion") drawFermion(...args);
+    else if (style==="photon") drawPhoton(...args);
+    else if (style==="gluon") drawGluon(...args);
+    else if (style==="scalar") drawScalar(...args);
+  });
+  svg.appendChild(propGroup);
+
+  // Vertices
+  const mode = state.renderMode;
+  const lFont = labelFont();
+  if (mode === "chalk") addChalkFilter(svg);
+
+  const vr = mode==="marker" ? 5 : mode==="chalk" ? 4.5 : 3.5;
+  diagram.vertices.forEach((v,i)=>{
+    if (mode==="chalk") {
+      const pts=20, r=vr, sd=i*53+100;
+      let dd="";
+      for (let j=0;j<=pts;j++) {
+        const angle=(j/pts)*Math.PI*2;
+        const rr=r+jitter(j,0.8,sd+j*11);
+        dd+=j===0?`M ${(v.x+Math.cos(angle)*rr).toFixed(1)} ${(v.y+Math.sin(angle)*rr).toFixed(1)}`:` L ${(v.x+Math.cos(angle)*rr).toFixed(1)} ${(v.y+Math.sin(angle)*rr).toFixed(1)}`;
+      }
+      dd+=" Z";
+      svg.appendChild(svgEl("path",{d:dd,stroke:theme.vertex,fill:theme.vertex,"stroke-width":"1",filter:"url(#chalkStroke)"}));
+    } else {
+      svg.appendChild(svgEl("circle",{cx:v.x,cy:v.y,r:vr,fill:theme.vertex,stroke:theme.vertex,"stroke-width":"1"}));
+    }
+  });
+
+  // Title
+  const titleSize = mode==="formal" ? "16" : "18";
+  const title=svgEl("text",{x:W/2,y:24,"text-anchor":"middle",fill:theme.text,"font-size":titleSize,"font-family":lFont,opacity:"0.6"});
+  title.textContent=`${diagram.name}: ${diagram.description}`; svg.appendChild(title);
+
+
+  // Internal propagator label -- update based on vertex time ordering
+  if (state.labels) {
+    diagram.propagators.forEach(prop=>{
+      if (!prop.from.startsWith("v")||!prop.to.startsWith("v")) return;
+      const ps=SM[prop.particle]; if(!ps) return;
+      const f=getPos(diagram,prop.from),t=getPos(diagram,prop.to);
+      // If the "from" vertex is significantly to the right of "to" vertex,
+      // the particle is traveling backward in time -- show antiparticle label.
+      // For nearly vertical propagators (|dx| < 30), don't flip.
+      const dx = t.x - f.x;
+      const timeForward = (dx >= 0);  // flip as soon as vertices cross
+      const displayParticle = timeForward ? prop.particle : SM[prop.particle].anti;
+      const displayPS = SM[displayParticle];
+      const dy=t.y-f.y,len=Math.sqrt(dx*dx+dy*dy)||1;
+      const lbl=svgEl("text",{x:(f.x+t.x)/2+(-dy/len)*18,y:(f.y+t.y)/2+(dx/len)*18,"text-anchor":"middle","dominant-baseline":"central",fill:theme.text,"font-size":"18","font-family":lFont,"font-style":"italic"});
+      setParticleLabel(lbl, displayPS.label, "18"); svg.appendChild(lbl);
+    });
+  }
+
+  // External labels + drag handles
+  Object.entries(diagram.externals).forEach(([id,ext])=>{
+    const left=ext.side==="left";
+    const hit=svgEl("circle",{cx:ext.x,cy:ext.y,r:20,fill:"transparent",style:"cursor:grab","data-drag-type":"external","data-drag-id":id});
+    svg.appendChild(hit);
+    svg.appendChild(svgEl("circle",{cx:ext.x,cy:ext.y,r:2.5,fill:theme.text,opacity:"0.5"}));
+    if (state.labels) {
+      const lblSize = mode==="formal" ? "20" : "22";
+      const lbl=svgEl("text",{x:ext.x+(left?-16:16),y:ext.y,"text-anchor":left?"end":"start","dominant-baseline":"central",fill:theme.text,"font-size":lblSize,"font-family":lFont,"font-style":mode==="formal"?"italic":"normal",style:"pointer-events:none"});
+      setParticleLabel(lbl, ext.label, lblSize); svg.appendChild(lbl);
+    }
+  });
+
+  // Vertex drag handles
+  diagram.vertices.forEach(v=>{
+    svg.appendChild(svgEl("circle",{cx:v.x,cy:v.y,r:18,fill:"transparent",style:"cursor:grab","data-drag-type":"vertex","data-drag-id":v.id}));
+  });
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+// STATE & UI
+// ═══════════════════════════════════════════════════════════════════
+let state = {
+  initial: ["e-", "e+"],
+  final: ["mu-", "mu+"],
+  renderMode: "marker",  // "formal", "marker", "chalk"
+  bg: "clean",
+  labels: true,
+  interactions: new Set(["QED","weak","QCD","Yukawa","Higgs"]),
+  diagrams: [],
+  activeDiagram: 0,
+  dragging: null,
+};
+
+// Particle selector categories for UI
+const UI_PARTICLES = {
+  leptons: [
+    {id:"e-",label:"e\u207B"},{id:"e+",label:"e\u207A"},{id:"nu_e",label:"\u03BD\u2091"},{id:"nu_e~",label:"\u03BD\u0305\u2091"},
+    {id:"mu-",label:"\u03BC\u207B"},{id:"mu+",label:"\u03BC\u207A"},{id:"nu_mu",label:"\u03BD\u03BC"},{id:"nu_mu~",label:"\u03BD\u0305\u03BC"},
+    {id:"tau-",label:"\u03C4\u207B"},{id:"tau+",label:"\u03C4\u207A"},{id:"nu_tau",label:"\u03BD\u03C4"},{id:"nu_tau~",label:"\u03BD\u0305\u03C4"},
+  ],
+  quarks: [
+    {id:"u",label:"u"},{id:"u~",label:"u\u0305"},{id:"d",label:"d"},{id:"d~",label:"d\u0305"},
+    {id:"c",label:"c"},{id:"c~",label:"c\u0305"},{id:"s",label:"s"},{id:"s~",label:"s\u0305"},
+    {id:"t",label:"t"},{id:"t~",label:"t\u0305"},{id:"b",label:"b"},{id:"b~",label:"b\u0305"},
+  ],
+  bosons: [
+    {id:"A",label:"\u03B3"},{id:"g",label:"g"},{id:"H",label:"H"},
+    {id:"W+",label:"W\u207A"},{id:"W-",label:"W\u207B"},{id:"Z",label:"Z"},
+  ],
+};
+
+function buildControls() {
+  const c = document.getElementById("controls");
+
+  // Build particle selector for initial state
+  let html = `<div class="sec"><div class="sec-label">Initial State (click to add) <button class="reset-btn" id="reset-initial">Clear</button></div>`;
+  html += buildParticleGrid("initial");
+  html += `<div class="selected-particles" id="sel-initial">${renderSelected(state.initial)}</div></div>`;
+
+  // Final state
+  html += `<div class="sec"><div class="sec-label">Final State (click to add) <button class="reset-btn" id="reset-final">Clear</button></div>`;
+  html += buildParticleGrid("final");
+  html += `<div class="selected-particles" id="sel-final">${renderSelected(state.final)}</div></div>`;
+
+  // Generate button
+  html += `<button class="gen-btn" id="btn-generate">Generate Diagrams</button>`;
+  html += `<div id="gen-status"></div>`;
+
+  // Interaction filter
+  html += `<div class="sec" style="margin-top:10px"><div class="sec-label">Interactions</div>`;
+  ["QED","weak","QCD","Yukawa","Higgs"].forEach(int => {
+    const on = state.interactions.has(int);
+    html += `<div class="chk ${on?"on":""}" data-int="${int}"><div class="chk-box">${on?"\u2713":""}</div>${int}</div>`;
+  });
+  html += `</div>`;
+
+  // Rendering controls
+  html += `<div class="sec"><div class="sec-label">Rendering</div>`;
+  html += `<div class="btn-row">`;
+  [{v:"formal",l:"Formal"},{v:"marker",l:"Marker"},{v:"chalk",l:"Chalk"}].forEach(o => {
+    html += `<button id="btn-${o.v}" class="${state.renderMode===o.v?"active":""}">${o.l}</button>`;
+  });
+  html += `</div></div>`;
+
+  html += `<div class="sec"><div class="sec-label">Background</div>`;
+  html += `<div class="btn-row">`;
+  ["blackboard","paper","clean"].forEach(s => {
+    html += `<button id="btn-${s}" class="${state.bg===s?"active":""}">${s==="blackboard"?"Board":s.charAt(0).toUpperCase()+s.slice(1)}</button>`;
+  });
+  html += `</div></div>`;
+
+  html += `<div class="sec"><div class="sec-label">Display</div>`;
+  html += `<div class="chk ${state.labels?"on":""}" id="chk-labels"><div class="chk-box">${state.labels?"\u2713":""}</div>Particle labels</div></div>`;
+
+  // Legend
+  const theme = THEMES[state.bg];
+  html += `<div class="sec"><div class="sec-label">Propagators</div>`;
+  html += `<div class="legend-item"><div class="legend-swatch" style="background:${propColor("e-",theme)}"></div>fermion</div>`;
+  html += `<div class="legend-item"><div class="legend-swatch" style="background:${propColor("A",theme)}"></div>gauge boson (wavy)</div>`;
+  html += `<div class="legend-item"><div class="legend-swatch" style="background:${propColor("g",theme)}"></div>gluon (curly)</div>`;
+  html += `<div class="legend-item"><div class="legend-swatch" style="background:${propColor("H",theme)}"></div>scalar (dashed)</div>`;
+  html += `</div>`;
+
+  html += `<button class="export-btn export-svg" id="btn-export-svg">Export SVG</button>`;
+  html += `<button class="export-btn export-exc" id="btn-export-exc">Export .excalidraw</button>`;
+
+  c.innerHTML = html;
+  wireControls();
+}
+
+function buildParticleGrid(target) {
+  let html = '';
+  html += `<div class="cat-label">Leptons</div><div class="ptable ptable-leptons">`;
+  UI_PARTICLES.leptons.forEach(p => {
+    html += `<button class="fermion-btn" data-target="${target}" data-pid="${p.id}">${p.label}</button>`;
+  });
+  html += `</div>`;
+  html += `<div class="cat-label">Quarks</div><div class="ptable ptable-quarks">`;
+  UI_PARTICLES.quarks.forEach(p => {
+    html += `<button class="fermion-btn" data-target="${target}" data-pid="${p.id}">${p.label}</button>`;
+  });
+  html += `</div>`;
+  html += `<div class="cat-label">Bosons</div><div class="ptable ptable-bosons">`;
+  UI_PARTICLES.bosons.forEach(p => {
+    const cls = p.id==="H"?"scalar-btn":"boson-btn";
+    html += `<button class="${cls}" data-target="${target}" data-pid="${p.id}">${p.label}</button>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function renderSelected(arr) {
+  if (arr.length === 0) return '<span class="empty-hint">click particles above</span>';
+  return arr.map((id, i) => `<span class="ptag" data-idx="${i}">${SM[id].label}<span class="x">x</span></span>`).join("");
+}
+
+function wireControls() {
+  // Reset buttons
+  document.getElementById("reset-initial")?.addEventListener("click", () => { state.initial = []; buildControls(); });
+  document.getElementById("reset-final")?.addEventListener("click", () => { state.final = []; buildControls(); });
+
+  // Particle grid clicks
+  document.querySelectorAll(".ptable button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.target;
+      const pid = btn.dataset.pid;
+      if (target === "initial") { if (state.initial.length < 2) state.initial.push(pid); }
+      else { if (state.final.length < 3) state.final.push(pid); }
+      buildControls();
+    });
+  });
+
+  // Remove particle by clicking tag
+  document.querySelectorAll("#sel-initial .ptag").forEach(tag => {
+    tag.addEventListener("click", () => { state.initial.splice(+tag.dataset.idx, 1); buildControls(); });
+  });
+  document.querySelectorAll("#sel-final .ptag").forEach(tag => {
+    tag.addEventListener("click", () => { state.final.splice(+tag.dataset.idx, 1); buildControls(); });
+  });
+
+  // Generate
+  document.getElementById("btn-generate").addEventListener("click", generate);
+
+  // Reset buttons
+  document.getElementById("reset-initial")?.addEventListener("click", () => { state.initial=[]; buildControls(); });
+  document.getElementById("reset-final")?.addEventListener("click", () => { state.final=[]; buildControls(); });
+
+  // Interaction toggles
+  document.querySelectorAll("[data-int]").forEach(el => {
+    el.addEventListener("click", () => {
+      const int = el.dataset.int;
+      if (state.interactions.has(int)) state.interactions.delete(int); else state.interactions.add(int);
+      buildControls();
+    });
+  });
+
+  // Rendering
+  ["formal","marker","chalk"].forEach(m => {
+    document.getElementById(`btn-${m}`)?.addEventListener("click", () => {
+      state.renderMode=m; buildControls(); if(state.diagrams.length) renderDiagram(state.diagrams[state.activeDiagram]);
+    });
+  });
+  ["blackboard","paper","clean"].forEach(s => {
+    document.getElementById(`btn-${s}`)?.addEventListener("click", () => { state.bg=s; buildControls(); if(state.diagrams.length) renderDiagram(state.diagrams[state.activeDiagram]); });
+  });
+  document.getElementById("chk-labels")?.addEventListener("click", () => { state.labels=!state.labels; buildControls(); if(state.diagrams.length) renderDiagram(state.diagrams[state.activeDiagram]); });
+
+  // Export
+  document.getElementById("btn-export-svg")?.addEventListener("click", exportSVG);
+  document.getElementById("btn-export-exc")?.addEventListener("click", exportExcalidraw);
+}
+
+function generate() {
+  const statusEl = document.getElementById("gen-status");
+  const ni = state.initial.length, nf = state.final.length;
+
+  // Validate supported process types
+  const supported = (ni===1&&nf===2)||(ni===1&&nf===3)||(ni===2&&nf===2)||(ni===2&&nf===3);
+  if (!supported) {
+    const valid = "1->2, 1->3, 2->2, 2->3";
+    statusEl.innerHTML = `<div class="error-msg">Unsupported process ${ni}->${nf}. Supported: ${valid}</div>`;
+    return;
+  }
+  if (ni === 0 || nf === 0) {
+    statusEl.innerHTML = '<div class="error-msg">Select initial and final state particles.</div>';
+    return;
+  }
+
+  // Check conservation laws
+  const errors = checkConservation(state.initial, state.final);
+  if (errors.length > 0) {
+    statusEl.innerHTML = `<div class="error-msg">Conservation law violated:<br>${errors.join("<br>")}</div>`;
+    state.diagrams = [];
+    document.getElementById("gallery-area").innerHTML = "";
+    return;
+  }
+
+  // Enumerate diagrams
+  state.diagrams = enumerateDiagrams(state.initial, state.final, state.interactions);
+  state.activeDiagram = 0;
+
+  if (state.diagrams.length === 0) {
+    statusEl.innerHTML = '<div class="error-msg">No tree-level diagrams found for this process with the enabled interactions.</div>';
+    document.getElementById("gallery-area").innerHTML = "";
+    return;
+  }
+
+  statusEl.innerHTML = `<div class="success-msg">Found ${state.diagrams.length} diagram${state.diagrams.length>1?"s":""}.</div>`;
+
+  // Render gallery
+  const gal = document.getElementById("gallery-area");
+  let galHtml = '<div style="margin-top:10px"><div class="sec-label mono" style="margin-bottom:6px">Diagrams (click to view)</div><div class="gallery">';
+  state.diagrams.forEach((d, i) => {
+    galHtml += `<div class="gallery-item ${i===0?"active":""}" data-idx="${i}"><div class="gallery-label">${d.name}</div></div>`;
+  });
+  galHtml += '</div></div>';
+  gal.innerHTML = galHtml;
+
+  // Wire gallery clicks
+  document.querySelectorAll(".gallery-item").forEach(item => {
+    item.addEventListener("click", () => {
+      state.activeDiagram = +item.dataset.idx;
+      document.querySelectorAll(".gallery-item").forEach(g => g.classList.remove("active"));
+      item.classList.add("active");
+      renderDiagram(state.diagrams[state.activeDiagram]);
+    });
+  });
+
+  // Render thumbnails
+  state.diagrams.forEach((d, i) => {
+    const item = document.querySelectorAll(".gallery-item")[i];
+    const thumbSvg = document.createElementNS(NS, "svg");
+    thumbSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    item.insertBefore(thumbSvg, item.firstChild);
+
+    // Minimal thumbnail render
+    const theme = THEMES[state.bg];
+    thumbSvg.appendChild(svgEl("rect",{width:W,height:H,fill:theme.bg,rx:5}));
+    d.propagators.forEach((prop,idx) => {
+      const from=getPos(d,prop.from), to=getPos(d,prop.to);
+      const color=propColor(prop.particle,theme);
+      const style=propStyle(prop.particle);
+      const g2=svgEl("g");
+      if (style==="fermion") drawFermion(g2,from.x,from.y,to.x,to.y,color,false,0,idx*37);
+      else if (style==="photon") drawPhoton(g2,from.x,from.y,to.x,to.y,color,false,0,idx*37);
+      else if (style==="gluon") drawGluon(g2,from.x,from.y,to.x,to.y,color,false,0,idx*37);
+      else if (style==="scalar") drawScalar(g2,from.x,from.y,to.x,to.y,color,false,0,idx*37);
+      thumbSvg.appendChild(g2);
+    });
+  });
+
+  // Render first diagram
+  renderDiagram(state.diagrams[0]);
+}
+
+// ─── Export functions ──────────────────────────────────────────────
+function exportSVG() {
+  const clone = svg.cloneNode(true);
+  clone.querySelectorAll("[data-drag-type]").forEach(el => { if(el.getAttribute("fill")==="transparent") el.remove(); });
+  const src = new XMLSerializer().serializeToString(clone);
+  const blob = new Blob([src],{type:"image/svg+xml;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href=url; a.download="feynman_diagram.svg";
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function exportExcalidraw() {
+  if (!state.diagrams.length) return;
+  const d = state.diagrams[state.activeDiagram];
+  let nextId=1;
+  const eid=()=>String(nextId++).padStart(8,"0");
+  const seed=()=>Math.floor(Math.random()*2e9);
+  const base=(type,ov)=>({id:eid(),type,x:0,y:0,width:0,height:0,angle:0,strokeColor:"#1e1e1e",backgroundColor:"transparent",fillStyle:"solid",strokeWidth:2,strokeStyle:"solid",roughness:1,opacity:100,seed:seed(),version:1,versionNonce:seed(),index:null,isDeleted:false,groupIds:[],frameId:null,boundElements:null,updated:Date.now(),link:null,locked:false,...ov});
+  const colors={A:"#e67700",Z:"#e67700","W+":"#e67700","W-":"#e67700",g:"#087f5b",H:"#5c7cfa"};
+  const elements=[]; const sc=1.5;
+  const spos=id=>{const p=getPos(d,id);return{x:p.x*sc,y:p.y*sc}};
+  d.propagators.forEach(prop=>{
+    const from=spos(prop.from),to=spos(prop.to);
+    const dx=to.x-from.x,dy=to.y-from.y;
+    const color=colors[prop.particle]||(SM[prop.particle]?.charge>0?"#c92a2a":"#1971c2");
+    const ps=propStyle(prop.particle);
+    if(ps==="fermion"){
+      elements.push(base("arrow",{x:from.x,y:from.y,width:Math.abs(dx),height:Math.abs(dy),strokeColor:color,points:[[0,0],[dx,dy]],startBinding:null,endBinding:null,startArrowhead:null,endArrowhead:"arrow",elbowed:false}));
+    } else if(ps==="photon"||ps==="gluon"){
+      const len=Math.sqrt(dx*dx+dy*dy)||1,perpX=-dy/len,perpY=dx/len;
+      const waves=Math.max(4,Math.round(len/30)),amp=ps==="gluon"?14:10,n=waves*12;
+      const pts=[];
+      for(let i=0;i<=n;i++){const t=i/n;const tp=Math.min(1,Math.min(t,1-t)*8);
+        if(ps==="gluon"){const phase=t*waves*2*Math.PI;pts.push([dx*t+perpX*amp*Math.sin(phase)*tp,dy*t+perpY*amp*Math.sin(phase)*tp]);}
+        else pts.push([dx*t+perpX*Math.sin(t*waves*2*Math.PI)*amp*tp,dy*t+perpY*Math.sin(t*waves*2*Math.PI)*amp*tp]);}
+      elements.push(base("line",{x:from.x,y:from.y,width:Math.abs(dx)+20,height:Math.abs(dy)+20,strokeColor:color,points:pts,startBinding:null,endBinding:null,startArrowhead:null,endArrowhead:null,polygon:false}));
+    } else {
+      elements.push(base("line",{x:from.x,y:from.y,width:Math.abs(dx),height:Math.abs(dy),strokeColor:color,strokeStyle:"dashed",points:[[0,0],[dx,dy]],startBinding:null,endBinding:null,startArrowhead:null,endArrowhead:null,polygon:false}));
+    }
+  });
+  d.vertices.forEach(v=>{const p=spos(v.id);elements.push(base("ellipse",{x:p.x-6,y:p.y-6,width:12,height:12,strokeColor:"#1e1e1e",backgroundColor:"#1e1e1e",fillStyle:"solid",strokeWidth:1,roughness:0}));});
+  Object.entries(d.externals).forEach(([id,ext])=>{const p=spos(id);const left=ext.side==="left";
+    elements.push(base("text",{x:p.x+(left?-35:12),y:p.y-12,width:30,height:28,strokeColor:"#1e1e1e",text:ext.label,fontSize:20,fontFamily:1,textAlign:left?"right":"left",verticalAlign:"middle",containerId:null,originalText:ext.label,autoResize:true,lineHeight:1.25}));});
+  const file={type:"excalidraw",version:2,source:"feynman-sm",elements,appState:{gridSize:null,viewBackgroundColor:"#ffffff"},files:{}};
+  const blob=new Blob([JSON.stringify(file,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="feynman_diagram.excalidraw";
+  a.click();URL.revokeObjectURL(url);
+}
+
+// ─── Drag handling ─────────────────────────────────────────────────
+function getCoords(e) {
+  const rect=svg.getBoundingClientRect();
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const cy=e.touches?e.touches[0].clientY:e.clientY;
+  return{x:Math.max(20,Math.min(W-20,(cx-rect.left)/rect.width*W)),y:Math.max(20,Math.min(H-20,(cy-rect.top)/rect.height*H))};
+}
+svg.addEventListener("mousedown",e=>{
+  const el=e.target; const type=el.getAttribute("data-drag-type"),id=el.getAttribute("data-drag-id");
+  if(type&&id){e.preventDefault();state.dragging={type,id};svg.style.cursor="grabbing";}
+});
+svg.addEventListener("touchstart",e=>{
+  const el=e.target;const type=el.getAttribute("data-drag-type"),id=el.getAttribute("data-drag-id");
+  if(type&&id){e.preventDefault();state.dragging={type,id};}
+},{passive:false});
+function onMove(e){
+  if(!state.dragging||!state.diagrams.length) return;
+  if(e.touches)e.preventDefault();
+  const{x,y}=getCoords(e);
+  const d=state.diagrams[state.activeDiagram];
+  if(state.dragging.type==="vertex"){
+    const v=d.vertices.find(v=>v.id===state.dragging.id);
+    if(v){v.x=Math.max(40,Math.min(W-40,x));v.y=Math.max(30,Math.min(H-40,y));}
+  } else {
+    const ext=d.externals[state.dragging.id];
+    if(ext){
+      // Constrain externals to their half: left-side stays x < W/2, right-side stays x > W/2
+      if(ext.side==="left"){
+        ext.x=Math.max(20,Math.min(W/2-20,x));
+      } else {
+        ext.x=Math.max(W/2+20,Math.min(W-20,x));
+      }
+      ext.y=Math.max(30,Math.min(H-40,y));
+    }
+  }
+  renderDiagram(d);
+}
+svg.addEventListener("mousemove",onMove);
+svg.addEventListener("touchmove",onMove,{passive:false});
+svg.addEventListener("mouseup",()=>{state.dragging=null;svg.style.cursor="default";});
+svg.addEventListener("mouseleave",()=>{state.dragging=null;svg.style.cursor="default";});
+svg.addEventListener("touchend",()=>{state.dragging=null;});
+
+// ─── Init ──────────────────────────────────────────────────────────
+buildControls();
+// Auto-generate the default process
+generate();
+
+// Help overlay
+document.getElementById("btn-help").addEventListener("click", () => {
+  document.getElementById("help-overlay").classList.add("visible");
+});
+document.getElementById("help-close").addEventListener("click", () => {
+  document.getElementById("help-overlay").classList.remove("visible");
+});
+document.getElementById("help-overlay").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) document.getElementById("help-overlay").classList.remove("visible");
+});
+</script>
+</body>
+</html>
